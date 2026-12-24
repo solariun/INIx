@@ -66,5 +66,5 @@ quote, or line breaks (`\n`). A repeated key: lists add up, others take the last
 | # | Point |
 |---|---|
 | P1 | Two processes changing one file at the same moment: the later write wins. Threads are safe. |
-| P2 | Not yet built or tested on Linux. |
+| P2 | Closed: builds and passes its tests on Ubuntu 24.04 (MeshKiln's GitHub run, 2026-12-24). |
 | P3 | The editor speaks English only. |
