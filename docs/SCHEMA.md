@@ -34,7 +34,7 @@ when an entry holds a comma. Repeating the line in the file adds entries.
 | `step`, `strict_step` | `step()`, `strictStep()` | arrow size; strict refuses values between |
 | `min_length`, `max_length` | `length(lo, hi)` | characters, not bytes; 4096 at most by default |
 | `regex`, `regex_says` | `regex(pattern, says)` | the whole value must match (ECMAScript); `says` completes "must be ..." |
-| `options` | `option(value, label, help)` | strict list of allowed values, for any type |
+| `options` | `option(value, label, help, icon)` | strict list of allowed values, for any type. `icon` is an SVG path drawn in a 24 by 24 box; other characters are refused |
 | `forbid` | `forbid(value)` | values refused |
 | `suggest` | `suggest(value)` | offered while typing, not enforced |
 | `min_items`, `max_items`, `unique` | `items(lo, hi)`, `unique()` | lists only; an empty list is allowed unless `required` |
@@ -57,9 +57,10 @@ Conditions: `key=value`, `key!=value`, `key=one|two`, `key<9`, `key>9`.
 | JSON | C++ | Meaning |
 |---|---|---|
 | `label`, `help`, `unit`, `placeholder` | same | shown in the editor and written as notes in a new file |
-| `group` | `group()` | a sub-heading in the panel |
+| `lower`, `higher` | `effect(lower, higher)` | what happens when it is turned down and up; for a switch, off and on. Shown in the panel that explains it |
+| `group` | `group()` | the panel it stands in, inside its section |
 | `advanced` | `advanced()` | folded away |
-| `widget` | `widget()` | `slider`, `number`, `select`, `multiline` |
+| `widget` | `widget()` | `slider`, `dial`, `number`, `select`, `multiline` |
 | `restart` | `restart()` | says so in the editor; applying it is the program's part |
 | `read_only` | `readOnly()` | shown, not editable |
 | `env` | `env("NAME")` | this environment variable wins, is shown locked and is never written to the file |
@@ -68,6 +69,25 @@ Conditions: `key=value`, `key!=value`, `key=one|two`, `key<9`, `key>9`.
 
 Run `inix schema FILE`, or `Schema::selfCheck()` at start-up, to catch a default that breaks its
 own rules, a condition on a key that does not exist, or a pattern that does not compile.
+
+## What each type looks like
+
+Every parameter gets a panel with a graphical element on the left and its explanation on the
+right: what it does, higher and lower, allowed values, default, when it applies, its line in the
+file.
+
+| Type | Element |
+|---|---|
+| number with a range | slider with the default marked, or a `dial` to turn; logarithmic for very wide ranges |
+| number without | large stepper |
+| switch | large switch with both meanings |
+| choice | tiles, with the icons given |
+| list with options | tiles to tick; other lists are chips |
+| color | swatch and palette |
+| duration, size | days/hours/min/sec boxes; amount and unit |
+| date, time, host, url, email | a field with its picture |
+| path | the folder trail, with a picker if browsing is on |
+| text, secret | field with a length bar or strength bar |
 
 ## HTTP
 
@@ -80,6 +100,7 @@ own rules, a condition on a key that does not exist, or a pattern that does not 
 | `GET P/text` | | the file, secrets as `********` |
 | `PUT P/text` | `{"text": "...", "from": "...", "dry_run": false}` | the new state |
 | `GET P/history`, `GET P/history/ID` | | earlier versions |
+| `GET P/browse?key=K&path=DIR` | | `path`, `home`, `folders`, `files` for the folder picker. Off unless the program calls `Editor::browse(true)`, and only for a path parameter this visitor may change |
 
 Refusals carry `{"error": "sentence", "problems": [{"key", "line", "level", "message"}]}`: 422 a
 rule, 403 a lock, 409 somebody changed it since `from`.

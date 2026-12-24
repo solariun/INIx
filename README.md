@@ -9,8 +9,9 @@ on. INIx uses that one description to
 - read the file and report every mistake with its line, falling back to safe values;
 - refuse bad changes from code, from the command line and from the page, all or nothing;
 - write the file back with your comments, order and layout kept;
-- draw the editor: a panel per section, the right control for each parameter, live checks,
-  a review before saving, the raw file, and earlier versions to go back to.
+- draw the editor: panels inside each section, a graphical element for every parameter (dials,
+  sliders, tiles, swatches, folder picker) beside a panel that explains it, live checks, a review
+  before saving, the raw file, and earlier versions to go back to.
 
 New here, or picking the project up again? Read [spec.md](spec.md) first: decisions, behaviour,
 evidence and open points. [docs/SCHEMA.md](docs/SCHEMA.md) lists every rule.
@@ -75,7 +76,9 @@ inix::HttpServer server([&](const inix::Request& r) {
 ```
 
 Set `--ix-accent`, `--ix-bg` and the other variables at the top of `web/inix-editor.css` to match
-your page. `InixEditor.control(param, value, onInput)` draws one control for a form of your own.
+your page. `InixEditor.control(param, value, onInput)` draws one small control for a form of
+your own, `InixEditor.graphic(...)` the large one. `editor.browse(true)` lets people pick folders on
+the server; it is off by default because it shows folder names.
 
 ## Command line
 
@@ -99,7 +102,7 @@ Compile with `-Iexternal/INIx/include` and link `external/INIx/build/lib/libinix
 
 ## Tests
 
-`make test` runs 116 checks in four programs. Linux and macOS are the targets.
+`make test` runs 119 checks in four programs. Linux and macOS are the targets.
 
 ## Limits
 

@@ -48,7 +48,9 @@ public:
     Param& unit(const std::string& v) { unit_ = v; return *this; }
     Param& placeholder(const std::string& v) { placeholder_ = v; return *this; }
     Param& group(const std::string& v) { group_ = v; return *this; }    // a sub-heading in its panel
-    Param& widget(const std::string& v) { widget_ = v; return *this; }  // slider, segments, multiline
+    Param& widget(const std::string& v) { widget_ = v; return *this; }  // slider, dial, number, select, multiline
+    // What a lower and a higher value do (for a switch: off and on). Shown in the explanation panel.
+    Param& effect(const std::string& lower, const std::string& higher) { lower_ = lower; higher_ = higher; return *this; }
     // --- rules ---
     Param& range(double lo, double hi) { min_ = lo; max_ = hi; ranged_ = true; return *this; }
     Param& step(double v) { step_ = v; return *this; }                  // what the editor's arrows add
@@ -56,7 +58,8 @@ public:
     Param& length(size_t lo, size_t hi) { minLen_ = lo; maxLen_ = hi; return *this; }
     // The whole value must match (ECMAScript). `says` completes "must be ...".
     Param& regex(const std::string& pattern, const std::string& says);
-    Param& option(const std::string& value, const std::string& label = "", const std::string& help = "");
+    Param& option(const std::string& value, const std::string& label = "", const std::string& help = "",
+                  const std::string& icon = "");   // icon: an SVG path in a 24 x 24 box, drawn as a line
     Param& suggest(const std::string& value) { suggest_.push_back(value); return *this; }  // offered, not enforced
     Param& forbid(const std::string& value) { forbid_.push_back(value); return *this; }
     Param& items(size_t lo, size_t hi) { minItems_ = lo; maxItems_ = hi; return *this; }
@@ -80,7 +83,7 @@ public:
     // Checks one value alone and gives its normal form ("YES" -> "on", " 08 " -> "8").
     bool check(const std::string& in, std::string& out, std::string& error) const;
 
-    struct Option { std::string value, label, help; };
+    struct Option { std::string value, label, help, icon; };
     const std::string& key() const { return key_; }
     Type type() const { return type_; }
     bool isList() const { return list_; }
@@ -107,7 +110,7 @@ private:
     friend class Schema;
     Param(const std::string& key, Type t, const std::string& def, bool list);
     bool checkOne(const std::string& in, std::string& out, std::string& why) const;
-    std::string key_, def_, label_, help_, unit_, placeholder_, group_, widget_, pattern_, patternSays_, atMost_, atLeast_, env_;
+    std::string key_, def_, label_, help_, unit_, placeholder_, group_, widget_, lower_, higher_, pattern_, patternSays_, atMost_, atLeast_, env_;
     Type type_;
     bool list_, ranged_, strictStep_, unique_, required_, restart_, advanced_, readOnly_;
     double min_, max_, step_;

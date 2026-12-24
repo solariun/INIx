@@ -32,6 +32,7 @@ int main() {
     s.secret("a.key").label("Key");
     s.text("a.safe", "x").label("Safe").tag("local");
     s.text("a.fixed", "f").readOnly();
+    s.path("a.dir", "").label("Folder").tag("local");
     Config c(s, std::string(dir) + "/a.ini");
     std::vector<Problem> p;
     CHECK(c.load(p));
@@ -74,6 +75,13 @@ int main() {
     CHECK(bodyOf(r).size() >= 3 && code(send("GET", "/api/history/" + bodyOf(r).at(0).get("id").asString())) == 200);
     CHECK(send("GET", "/api/history/" + bodyOf(r).at(0).get("id").asString()).find("hush") == std::string::npos);
     CHECK(code(send("GET", "/api/history/..%2f..%2fetc")) == 404 && code(send("PUT", "/api", "nonsense")) == 400);
+
+    // Folders are listed only when the program allows it, for a path this visitor may change.
+    CHECK(code(send("GET", "/api/browse?key=a.dir&path=")) == 403);
+    e.browse(true);
+    far = false;
+    CHECK(code(send("GET", "/api/browse?key=a.dir&path=/")) == 200 && bodyOf(send("GET", "/api/browse?key=a.dir&path=/nowhere/at/all")).get("path").asString() == "/");
+    CHECK(code(send("GET", "/api/browse?key=a.n&path=/")) == 403 && code(send("GET", "/api/browse?key=a.dir&path=/", "", "X-Forwarded-For: 1.2.3.4\r\n")) == 403);
 
     // The web's usual tricks against servers on a private network.
     CHECK(code(send("GET", "/api", "", "", "evil.example.com")) == 403);

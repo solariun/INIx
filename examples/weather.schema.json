@@ -7,22 +7,22 @@
     {"id": "storage", "title": "Storage", "about": "What is kept, and for how long.", "group": "Behaviour"}
   ],
   "params": [
-    {"key": "station.name", "type": "text", "default": "roof-1", "label": "Name", "regex": "[a-z][a-z0-9-]*", "regex_says": "lower-case letters, digits and dashes, starting with a letter", "max_length": 20, "required": true},
-    {"key": "station.color", "type": "color", "default": "#3a7bd5", "label": "Color on the map"},
-    {"key": "station.installed", "type": "date", "default": "2026-01-15", "label": "Installed on"},
-    {"key": "station.sensors", "type": "choice", "list": true, "default": "temperature, wind", "label": "Sensors", "min_items": 1,
+    {"key": "station.name", "group": "Identity", "help": "Used in file names and shown to other stations.", "type": "text", "default": "roof-1", "label": "Name", "regex": "[a-z][a-z0-9-]*", "regex_says": "lower-case letters, digits and dashes, starting with a letter", "max_length": 20, "required": true},
+    {"key": "station.color", "group": "Identity", "help": "Its dot on the map.", "type": "color", "default": "#3a7bd5", "label": "Color on the map"},
+    {"key": "station.installed", "group": "Equipment", "help": "Counts the age of the sensors.", "type": "date", "default": "2026-01-15", "label": "Installed on"},
+    {"key": "station.sensors", "group": "Equipment", "help": "What this station measures.", "type": "choice", "list": true, "default": "temperature, wind", "label": "Sensors", "min_items": 1,
      "options": [{"value": "temperature", "label": "Temperature"}, {"value": "wind", "label": "Wind"}, {"value": "rain", "label": "Rain"}, {"value": "pressure", "label": "Pressure"}]},
-    {"key": "network.host", "type": "host", "default": "0.0.0.0", "label": "Listen on", "restart": true, "formerly": ["network.address"]},
-    {"key": "network.port", "type": "integer", "default": 8080, "label": "Port", "min": 1, "max": 65535, "restart": true, "env": "WEATHER_PORT", "widget": "number"},
-    {"key": "network.peers", "type": "host", "list": true, "default": "", "label": "Peers", "help": "Other stations to share readings with.", "max_items": 4, "unique": true},
-    {"key": "network.password", "type": "secret", "label": "Password", "min_length": 8},
-    {"key": "alarm.enabled", "type": "switch", "default": "on", "label": "Send alarms"},
-    {"key": "alarm.email", "type": "email", "label": "Send to", "when": "alarm.enabled=on", "required_when": "alarm.enabled=on", "default": "keeper@example.org"},
-    {"key": "alarm.low", "type": "real", "default": -10, "label": "Too cold under", "unit": "\u00b0C", "min": -60, "max": 60, "step": 0.5, "at_most": "alarm.high", "when": "alarm.enabled=on"},
-    {"key": "alarm.high", "type": "real", "default": 35, "label": "Too hot over", "unit": "\u00b0C", "min": -60, "max": 60, "step": 0.5, "when": "alarm.enabled=on"},
-    {"key": "alarm.quiet_from", "type": "time", "default": "22:00", "label": "Quiet from", "advanced": true},
-    {"key": "storage.keep", "type": "duration", "default": "30d", "label": "Keep readings for", "min": 3600, "max": 31536000},
-    {"key": "storage.limit", "type": "size", "default": "500MB", "label": "Use at most", "min": 1048576, "max": 1099511627776},
-    {"key": "storage.format", "type": "choice", "default": "csv", "label": "File type", "options": ["csv", "json", "binary"]}
+    {"key": "network.host", "group": "Address", "help": "The address readings are served on.", "suggest": ["127.0.0.1", "0.0.0.0"], "type": "host", "default": "0.0.0.0", "label": "Listen on", "restart": true, "formerly": ["network.address"]},
+    {"key": "network.port", "group": "Address", "help": "The number after the colon.", "type": "integer", "default": 8080, "label": "Port", "min": 1, "max": 65535, "restart": true, "env": "WEATHER_PORT", "widget": "number"},
+    {"key": "network.peers", "group": "Other stations", "type": "host", "list": true, "default": "", "label": "Peers", "help": "Other stations to share readings with.", "max_items": 4, "unique": true},
+    {"key": "network.password", "group": "Other stations", "help": "Peers must know it.", "type": "secret", "label": "Password", "min_length": 8},
+    {"key": "alarm.enabled", "group": "Messages", "help": "Mail when a limit is passed.", "lower": "Nobody is told.", "higher": "A mail for every alarm.", "type": "switch", "default": "on", "label": "Send alarms"},
+    {"key": "alarm.email", "group": "Messages", "help": "Who gets the mail.", "type": "email", "label": "Send to", "when": "alarm.enabled=on", "required_when": "alarm.enabled=on", "default": "keeper@example.org"},
+    {"key": "alarm.low", "group": "Limits", "widget": "dial", "help": "Alarm when it gets colder than this.", "lower": "Fewer frost alarms.", "higher": "Earlier frost alarms.", "type": "real", "default": -10, "label": "Too cold under", "unit": "\u00b0C", "min": -60, "max": 60, "step": 0.5, "at_most": "alarm.high", "when": "alarm.enabled=on"},
+    {"key": "alarm.high", "group": "Limits", "widget": "dial", "help": "Alarm when it gets warmer than this.", "lower": "Earlier heat alarms.", "higher": "Fewer heat alarms.", "type": "real", "default": 35, "label": "Too hot over", "unit": "\u00b0C", "min": -60, "max": 60, "step": 0.5, "when": "alarm.enabled=on"},
+    {"key": "alarm.quiet_from", "help": "Alarms wait until morning after this time.", "type": "time", "default": "22:00", "label": "Quiet from", "advanced": true},
+    {"key": "storage.keep", "group": "History", "help": "Older readings are removed.", "lower": "Less disk space.", "higher": "Longer comparisons.", "type": "duration", "default": "30d", "label": "Keep readings for", "min": 3600, "max": 31536000},
+    {"key": "storage.limit", "group": "History", "help": "The oldest readings go first when it is full.", "type": "size", "default": "500MB", "label": "Use at most", "min": 1048576, "max": 1099511627776},
+    {"key": "storage.format", "group": "Files", "help": "How readings are written.", "type": "choice", "default": "csv", "label": "File type", "options": ["csv", "json", "binary"]}
   ]
 }

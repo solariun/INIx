@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 //
 //   const ed = InixEditor.mount(element, { base: "/api/settings", headers: () => ({}), onSaved: state => {} });
-//   const c  = InixEditor.control(param, value, v => {});   // one control: { el, set(value), check() }
+//   const c  = InixEditor.control(param, value, v => {});   // one small control: { el, set(value), check() }
+//   const g  = InixEditor.graphic(param, value, v => {});   // the same, drawn large: dial, slider, tiles ...
 //
 // All rules come from the schema the server sends. The page checks what it can at once; the
 // server checks everything again and has the last word.
@@ -186,6 +187,168 @@
     return { el, id, says, set: v => { now = v; set(v); }, check: () => fault(p, now), value: () => now };
   }
 
+  // --- one graphical element ------------------------------------------------------------------
+  // The same contract as control(), drawn large: dials, sliders, rockers, tiles, trays, crumbs.
+  function svg(tag, props, ...kids) {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(props || {})) e.setAttribute(k, v);
+    e.append(...kids);
+    return e;
+  }
+  const line = (d, cls) => svg("svg", { viewBox: "0 0 24 24", class: "ix-icon" + (cls ? " " + cls : ""), "aria-hidden": "true" }, svg("path", { d }));
+  const ICONS = {
+    folder: "M3 6h6l2 2h10v11H3z", file: "M6 3h8l4 4v14H6zM14 3v4h4", key: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3", day: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+    time: "M12 3a9 9 0 1 0 .01 0M12 7v5l3 2", text: "M4 6h16M4 11h16M4 16h9", net: "M4 5h16v6H4zM4 14h16v6H4zM7 8h1M7 17h1", power: "M12 3v8M7 6a8 8 0 1 0 10 0", mail: "M3 6h18v13H3zM3 7l9 6 9-6",
+    link: "M10 14l4-4M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3", list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", check: "M5 12l5 5 9-10",
+  };
+  const pretty = v => { const n = Number(v); return v === "" || isNaN(n) ? v : n.toLocaleString("en", { maximumFractionDigits: 6 }); };
+
+  // Position 0..1 on a scale; wide scales are logarithmic so that small values can be hit too.
+  function scale(p) {
+    const lo = p.min, hi = p.max, st = p.step || (p.type === "integer" ? 1 : (hi - lo) / 200), log = lo >= 0 && !p.strict_step && (hi - lo) / st > 1200;
+    const a = Math.max(st, hi / 2000), L = Math.log((hi - lo) / a + 1);
+    const snap = v => {   // on a wide scale, round to about two figures
+      let s = st;
+      if (log) while (v > s * 40) s *= 10;
+      v = log ? Math.round(v / s) * s : lo + Math.round((v - lo) / s) * s;
+      return Math.min(hi, Math.max(lo, Number(v.toPrecision(12))));
+    };
+    return { at: v => Math.min(1, Math.max(0, log ? Math.log((v - lo) / a + 1) / L : (v - lo) / (hi - lo))), value: t => t >= 1 ? hi : snap(log ? lo + a * (Math.exp(t * L) - 1) : lo + t * (hi - lo)), step: st };
+  }
+
+  function dialFace(p, off, onTurn) {
+    const sc = scale(p), full = p.unit === "\u00b0", from = full ? -180 : -135, sweep = full ? 360 : 270, R = 52;
+    const pt = (t, r) => { const a = (from + sweep * t) * Math.PI / 180; return [70 + r * Math.sin(a), 70 - r * Math.cos(a)]; };
+    const arc = (a, b) => { if (b < a) [a, b] = [b, a]; b = Math.min(b, a + .9999); const [x, y] = pt(a, R), [u, v] = pt(b, R); return `M${x} ${y}A${R} ${R} 0 ${sweep * (b - a) > 180 ? 1 : 0} 1 ${u} ${v}`; };
+    const zero = p.min < 0 && p.max > 0 ? sc.at(0) : 0, fill = svg("path", { class: "ix-dial-fill" }), knob = svg("circle", { r: 8, class: "ix-dial-knob" });
+    const face = svg("svg", { viewBox: "0 0 140 140", class: "ix-dial", "aria-hidden": "true" }, svg("path", { d: arc(0, 1), class: "ix-dial-track" }));
+    for (let i = 0; i <= 10; i++) { const [x, y] = pt(i / 10, 62), [u, v] = pt(i / 10, 66); face.append(svg("path", { d: `M${x} ${y}L${u} ${v}`, class: "ix-dial-tick" })); }
+    if (p.default !== "") { const [x, y] = pt(sc.at(Number(p.default)), 64); face.append(svg("circle", { cx: x, cy: y, r: 3, class: "ix-mark" })); }
+    face.append(fill, knob);
+    if (!off) {
+      const turn = e => {
+        const b = face.getBoundingClientRect(); let a = Math.atan2(e.clientX - b.left - b.width / 2, b.top + b.height / 2 - e.clientY) * 180 / Math.PI;
+        onTurn(sc.value(Math.min(1, Math.max(0, (a - from) / sweep))));
+      };
+      face.addEventListener("pointerdown", e => { face.setPointerCapture(e.pointerId); turn(e); });
+      face.addEventListener("pointermove", e => { if (face.hasPointerCapture(e.pointerId)) turn(e); });
+    }
+    return { el: face, set: v => { const t = sc.at(isNaN(v) ? p.min : v), [x, y] = pt(t, R); fill.setAttribute("d", Math.abs(t - zero) < .002 ? "" : arc(zero, t)); knob.setAttribute("cx", x); knob.setAttribute("cy", y); } };
+  }
+
+  function graphic(p, value, onInput, opts) {
+    opts = opts || {};
+    const id = "ix" + (++serial), off = !!opts.disabled, says = id + "e", aria = { id, disabled: off, "aria-describedby": says };
+    let el, set, now = value;
+    const put = v => { now = v; onInput(v); };
+    const framed = (icon, ...kids) => h("div", { class: "ix-frame" }, line(ICONS[icon], "big"), h("div", { class: "ix-frame-in" }, kids));
+    const offers = f => p.suggest ? h("div", { class: "ix-offers" }, p.suggest.map(s => h("button", { type: "button", disabled: off, onclick: () => f(s) }, s))) : null;
+
+    if (p.type === "switch" && !p.list) {
+      const box = h("input", { ...aria, type: "checkbox", role: "switch", onchange: () => put(box.checked ? "on" : "off") });
+      set = v => { box.checked = v === "on"; };
+      el = h("div", { class: "ix-rocker" }, box, h("span", { "aria-hidden": "true" }, "Off"), h("span", { "aria-hidden": "true" }, line(ICONS.power), "On"));
+    } else if (p.options && p.options.length <= 16) {
+      const many = !!p.list, grows = p.options.length > 2 && p.options.every(o => /^\d/.test(o.label) && !o.icon);
+      const rs = p.options.map(o => h("input", { type: many ? "checkbox" : "radio", name: id, value: o.value, disabled: off, onchange: () => put(many ? join(p.options.filter((_, i) => rs[i].checked).map(o => o.value)) : o.value) }));
+      set = v => { const s = many ? split(v) : [v]; rs.forEach(r => { r.checked = s.includes(r.value); }); };
+      const bars = i => svg("svg", { viewBox: "0 0 24 24", class: "ix-icon ix-bars", "aria-hidden": "true" }, ...p.options.map((_, k) => svg("rect", { x: 2 + k * 20 / p.options.length, width: 20 / p.options.length - 1.5, height: 5 + 15 * (k + 1) / p.options.length, y: 17 - 15 * (k + 1) / p.options.length, class: k <= i ? "on" : "" })));
+      el = h("div", { class: "ix-tiles", role: many ? "group" : "radiogroup", id, "aria-label": p.label }, p.options.map((o, i) => h("label", {}, rs[i], h("span", {}, o.icon ? line(o.icon) : grows ? bars(i) : many ? line(ICONS.check, "tick") : h("i", { class: "ix-lamp" }), o.label))));
+    } else if (p.options && !p.list || p.widget === "multiline") {
+      return control(p, value, onInput, opts);
+    } else if (p.list) {
+      const c = control(p, value, onInput, opts);
+      return { ...c, el: framed(p.type === "host" ? "net" : "list", c.el) };
+    } else if (numeric(p)) {
+      const ranged = p.min !== undefined && p.max < 1e300 && p.min > -1e300, st = p.step || (p.type === "integer" ? 1 : ranged ? (p.max - p.min) / 100 : 1), sc = ranged ? scale(p) : null;
+      const n = h("input", { ...aria, type: "text", inputMode: "decimal", class: "ix-big",
+        oninput: () => { draw(); put(n.value.trim()); }, onkeydown: e => { const d = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0; if (d) { e.preventDefault(); by(d * (e.shiftKey ? 10 : 1)); } } });
+      const go = v => { n.value = v; draw(); put(String(v)); };
+      const by = d => { const v = amount(p, n.value); let x = Number(((isNaN(v) ? Number(p.default) || 0 : v) + d * st).toPrecision(12)); if (ranged) x = Math.min(p.max, Math.max(p.min, x)); go(x); };
+      const step = (t, d) => h("button", { type: "button", class: "ix-step", disabled: off, "aria-label": (d < 0 ? "Lower " : "Raise ") + p.label, onclick: () => by(d) }, t);
+      const read = h("div", { class: "ix-read" }, n, p.unit ? h("i", {}, p.unit) : null);
+      const dial = ranged && p.widget !== "slider" && (p.widget === "dial" || p.unit === "\u00b0" && p.widget !== "number") ? dialFace(p, off, go) : null;
+      let draw;
+      if (dial) {
+        draw = () => dial.set(amount(p, n.value));
+        el = h("div", { class: "ix-dialbox" }, step("\u2212", -1), h("div", { class: "ix-dialwrap" }, dial.el, read), step("+", 1));
+      } else if (ranged && p.widget !== "number") {
+        const r = h("input", { type: "range", min: 0, max: 1000, step: "any", disabled: off, tabIndex: -1, "aria-hidden": "true", oninput: () => go(sc.value(r.value / 1000)) });
+        const mark = p.default !== "" ? h("i", { class: "ix-def", title: "Default: " + p.default }) : null;
+        if (mark) mark.style.setProperty("--at", sc.at(Number(p.default)));
+        const track = h("div", { class: "ix-track" }, r, mark);
+        draw = () => { const v = amount(p, n.value), t = isNaN(v) ? 0 : sc.at(v); r.value = t * 1000; track.style.setProperty("--at", t); };
+        el = h("div", { class: "ix-slide" }, h("div", { class: "ix-stepper" }, step("\u2212", -1), read, step("+", 1)), track, h("div", { class: "ix-ends" }, h("span", {}, pretty(p.min)), h("span", {}, pretty(p.max))));
+      } else { draw = () => {}; el = h("div", { class: "ix-stepper" }, step("\u2212", -1), read, step("+", 1)); }
+      set = v => { n.value = v; draw(); };
+    } else if (p.type === "duration") {
+      const U = [["d", 86400, "days"], ["h", 3600, "hours"], ["m", 60, "min"], ["s", 1, "sec"]];
+      const f = U.map(([, , t], i) => h("input", { ...(i ? { disabled: off } : aria), type: "text", inputMode: "numeric", class: "ix-big", "aria-label": p.label + ", " + t, oninput: () => put(U.map(([u], k) => +f[k].value ? f[k].value.trim() + u : "").join("") || "0s") }));
+      set = v => { let s = amount(p, v); if (isNaN(s)) s = 0; U.forEach(([, k], i) => { const q = i === 3 ? Number(s.toFixed(3)) : Math.floor(s / k); f[i].value = q; s -= q * k; }); };
+      el = framed("time", h("div", { class: "ix-parts" }, f.map((x, i) => h("label", {}, x, h("small", {}, U[i][2])))));
+    } else if (p.type === "size") {
+      const names = ["KB", "MB", "GB", "TB"], n = h("input", { ...aria, type: "text", inputMode: "decimal", class: "ix-big", oninput: () => send() });
+      const rs = names.map(u => h("input", { type: "radio", name: id, value: u, disabled: off, onchange: () => send() }));
+      const send = () => put(n.value.trim() + (rs.find(r => r.checked) || rs[1]).value);
+      set = v => { const b = amount(p, v); let k = 0; while (k < 3 && b >= 1024 ** (k + 2)) k++; n.value = isNaN(b) ? v : Number((b / 1024 ** (k + 1)).toFixed(3)); rs[k].checked = true; };
+      el = h("div", { class: "ix-sizebox" }, h("div", { class: "ix-read" }, n), h("div", { class: "ix-tiles", role: "radiogroup", "aria-label": "Unit" }, names.map((u, i) => h("label", {}, rs[i], h("span", {}, u)))));
+    } else if (p.type === "color") {
+      const c = h("input", { type: "color", disabled: off, "aria-label": p.label, oninput: () => { t.value = c.value; put(c.value); } });
+      const t = h("input", { ...aria, type: "text", class: "ix-num", oninput: () => { if (/^#[0-9a-f]{6}/i.test(t.value)) c.value = t.value.slice(0, 7); put(t.value.trim()); } });
+      set = v => { t.value = v; if (/^#[0-9a-f]{6}/i.test(v)) c.value = v.slice(0, 7); };
+      const pal = [...new Set([p.default, "#e5484d", "#f08c2e", "#f2c94c", "#46a758", "#2f9e9e", "#3a7bd5", "#8e4ec6", "#ffffff", "#808080", "#000000"].filter(Boolean))];
+      el = h("div", { class: "ix-colorbox" }, c, h("div", {}, t, h("div", { class: "ix-swatches" }, pal.map(s => { const b = h("button", { type: "button", disabled: off, "aria-label": s, title: s, onclick: () => { set(s); put(s); } }); b.style.background = s; return b; }))));
+    } else if (p.type === "path") {
+      const crumbs = h("div", { class: "ix-crumbs" }), f = h("input", { ...aria, type: "text", spellcheck: false, placeholder: p.placeholder || "", oninput: () => { draw(); put(f.value); } });
+      const draw = () => { const parts = f.value.split("/").filter(Boolean); crumbs.replaceChildren(...(parts.length ? parts.map((s, i) => h("span", { class: i === parts.length - 1 ? "last" : "" }, s)) : [h("span", {}, "nothing chosen")])); };
+      set = v => { f.value = v; draw(); };
+      const pick = opts.browse && !off ? h("button", { type: "button", onclick: () => opts.browse(p, f.value, v => { set(v); put(v); }) }, "Choose") : null;
+      el = framed("folder", crumbs, h("div", { class: "ix-row" }, f, pick));
+    } else if (p.type === "secret") {
+      const f = h("input", { ...aria, type: "password", autocomplete: "new-password", placeholder: opts.hasSecret ? "Set. Type to replace it" : "Not set", oninput: () => { draw(); put(f.value); } });
+      const eye = h("button", { type: "button", disabled: off, onclick: () => { f.type = f.type === "password" ? "text" : "password"; eye.textContent = f.type === "password" ? "Show" : "Hide"; } }, "Show");
+      const clear = opts.hasSecret && !off ? h("button", { type: "button", onclick: () => { f.value = ""; f.placeholder = "Will be removed"; draw(); onInput("", true); } }, "Remove") : null;
+      const meter = h("div", { class: "ix-meter" }, [0, 1, 2, 3].map(() => h("i", {}))), word = h("small", {});
+      const draw = () => {
+        const v = f.value, kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(v)).length, s = !v ? 0 : v.length < 8 ? 1 : v.length >= 16 || v.length >= 12 && kinds > 2 ? 4 : v.length >= 12 || kinds > 2 ? 3 : 2;
+        [...meter.children].forEach((b, i) => b.classList.toggle("on", i < s)); word.textContent = ["", "Weak", "Fair", "Good", "Strong"][s];
+      };
+      set = v => { f.value = v; draw(); };
+      el = framed("key", h("div", { class: "ix-row" }, f, eye, clear), h("div", { class: "ix-row" }, meter, word));
+    } else {
+      const kind = p.type === "date" ? "date" : p.type === "time" ? "time" : "text", top = p.max_length;
+      const f = h("input", { ...aria, type: kind, step: p.type === "time" ? 1 : undefined, spellcheck: false, placeholder: p.placeholder || "", oninput: () => { draw(); put(f.value); } });
+      const fill = h("i", {}), num = h("small", {}), draw = () => { if (top) { const n = [...f.value].length; fill.style.width = Math.min(100, 100 * n / top) + "%"; num.textContent = `${n} of ${top}`; } };
+      set = v => { f.value = v; draw(); };
+      el = framed({ date: "day", time: "time", host: "net", url: "link", email: "mail" }[p.type] || "text", f, offers(s => { set(s); put(s); }), top ? h("div", { class: "ix-row" }, h("div", { class: "ix-len" }, fill), num) : null);
+    }
+    set(value);
+    return { el, id, says, set: v => { now = v; set(v); }, check: () => fault(p, now), value: () => now };
+  }
+
+  // 31536000 seconds -> "365 days"
+  function measure(type, v) {
+    const u = type === "size" ? [["TB", 2 ** 40], ["GB", 2 ** 30], ["MB", 2 ** 20], ["KB", 1024], ["bytes", 1]] : [["days", 86400], ["h", 3600], ["min", 60], ["s", 1]];
+    const [n, k] = u.find(([, k]) => v >= k && Number.isInteger(v / k * 10)) || u[u.length - 1];
+    return `${pretty(v / k)} ${n}`;
+  }
+
+  // What a value may be, in words.
+  function allowed(p) {
+    const u = p.unit ? (p.unit === "\u00b0" || p.unit === "%" ? "" : " ") + p.unit : "", out = [];
+    const kinds = { integer: "a whole number", real: "a number", path: p.path === "folder" ? "a folder that exists" : p.path === "file" ? "a file that exists" : "a file or folder name", color: "a color such as #3a7bd5", host: "a host name or IP address", url: "an address such as https://example.org",
+      email: "an e-mail address", date: "a date", time: "a time of day", duration: "a length of time", size: "a size", text: "text", secret: "text, never shown again" };
+    if (p.options) out.push((p.list ? "any of " : "one of ") + p.options.map(o => o.label).join(", ")); else if (p.type === "switch") out.push("on or off"); else out.push((p.list ? "a list; each entry is " : "") + (p.regex ? p.regex_says || p.regex : kinds[p.type] || "text"));
+    if (p.min !== undefined && p.max < 1e300) out.push(p.type === "duration" || p.type === "size" ? `from ${measure(p.type, p.min)} to ${measure(p.type, p.max)}` : `from ${pretty(p.min)}${u} to ${pretty(p.max)}${u}`);
+    if (p.strict_step) out.push("in steps of " + pretty(p.step));
+    const count = (lo, hi, t) => { if (lo || hi !== undefined) out.push(hi === undefined ? `at least ${lo} ${t}` : lo ? `${lo} to ${hi} ${t}` : `up to ${hi} ${t}`); };
+    count(p.min_length, p.max_length, "characters");
+    count(p.min_items, p.max_items, p.min_items === 1 && p.max_items === undefined ? "entry" : "entries");
+    if (p.forbid) out.push("not " + p.forbid.join(", "));
+    const s = out.join(", ");
+    return s[0].toUpperCase() + s.slice(1);
+  }
+
   // --- the whole editor ----------------------------------------------------------------------
   function mount(root, opts) {
     const base = opts.base, extra = opts.headers || (() => ({}));
@@ -205,7 +368,7 @@
     const get = k => k in edits ? edits[k] : (k in params ? saved(k) : "");
     const lockOf = p => state.locked[p.key] || "";
     const show = v => v === "" ? "empty" : v;
-    const name = (p, v) => p.type === "secret" ? (v === "" ? "removed" : "a new secret") : p.options && !p.list ? (p.options.find(o => o.value === v) || { label: v }).label : show(v);
+    const name = (p, v) => p.type === "secret" ? (v === "" ? "removed" : "a new secret") : p.options && !p.list ? (p.options.find(o => o.value === v) || { label: v }).label : show(v) + (p.unit && v !== "" ? " " + p.unit : "");
 
     const search = h("input", { type: "search", placeholder: "Find a setting", "aria-label": "Find a setting", oninput: () => { find = search.value.trim().toLowerCase(); draw(); } });
     const nav = h("nav", { class: "ix-nav", "aria-label": "Sections" });
@@ -241,28 +404,59 @@
 
     // --- form ---
     let rows = [];
-    function row(p) {
-      const why = lockOf(p);
-      const c = control(p, get(p.key), (v, force) => edit(p, v, force), { disabled: !!why, hasSecret: state.secrets[p.key] });
+    const opened = new Set();
+    // One parameter: its graphical element on the left, the panel that explains it on the right.
+    function card(p) {
+      const why = lockOf(p), secret = p.type === "secret";
+      const c = graphic(p, get(p.key), (v, force) => edit(p, v, force), { disabled: !!why, hasSecret: state.secrets[p.key], browse: state.browse ? pickPath : null });
       const err = h("p", { class: "ix-err", id: c.says, role: "alert" });
-      const back = h("button", { type: "button", class: "ix-reset", title: "Back to the default" + (p.default ? ": " + name(p, p.default) : ""), onclick: () => { c.set(p.default || ""); edit(p, p.default || ""); } }, "Default");
-      const el = h("div", { class: "ix-param" },
-        h("div", { class: "ix-text" },
-          h("label", { htmlFor: c.id }, p.label, p.required ? h("span", { class: "ix-req", title: "Required" }, " *") : null),
-          p.restart ? h("span", { class: "ix-tag" }, "after a restart") : null,
-          p.help ? h("p", {}, p.help) : null,
-          why ? h("p", { class: "ix-lock" }, why) : null),
-        h("div", { class: "ix-ctl" }, c.el, err), why || p.type === "secret" ? h("span") : back);
-      el.title = p.key;
+      const back = h("button", { type: "button", class: "ix-reset", onclick: () => { c.set(p.default || ""); edit(p, p.default || ""); } }, "Use the default");
+      const named = c.el.id === c.id && !/^(INPUT|SELECT|TEXTAREA)$/.test(c.el.tagName);
+      const choices = (p.options || []).filter(o => o.help).map(o => h("li", { "data-v": o.value }, h("b", {}, o.label), " " + o.help));
+      const where = h("code", {}), sw = p.type === "switch", split1 = p.key.lastIndexOf(".");
+      const fact = (t, ...v) => h("div", {}, h("dt", {}, t), h("dd", {}, v));
+      const lowEl = p.lower ? h("div", { class: "ix-way" }, h("b", {}, sw ? "Off" : "\u2193 Lower"), h("span", {}, p.lower)) : null, highEl = p.higher ? h("div", { class: "ix-way" }, h("b", {}, sw ? "On" : "\u2191 Higher"), h("span", {}, p.higher)) : null;
+      const cond = (p.when || []).map(w => { const m = /^([^=!<>]+)(!=|=|<|>)(.*)$/.exec(w), q = m && params[m[1].trim()]; return q ? `${q.label} is ${{ "!=": "not ", "=": "", "<": "below ", ">": "above " }[m[2]]}${m[3].split("|").map(v => name(q, v.trim())).join(" or ")}` : w; });
+      const el = h("article", { class: "ix-card", "data-key": p.key },
+        h("div", { class: "ix-do" },
+          h("div", { class: "ix-head" }, named ? h("span", { class: "ix-name" }, p.label) : h("label", { class: "ix-name", htmlFor: c.id }, p.label), p.required ? h("span", { class: "ix-req", title: "Required" }, "*") : null, h("span", { class: "ix-new" }, "changed")),
+          c.el, err, why ? h("p", { class: "ix-lock" }, why) : null),
+        h("aside", { class: "ix-why", "aria-label": "About " + p.label },
+          h("p", {}, p.help || p.label + "."), highEl || lowEl ? h("div", { class: "ix-ways" }, highEl, lowEl) : null, choices.length ? h("ul", { class: "ix-means" }, choices) : null,
+          h("dl", {}, fact("Allowed", allowed(p)), secret ? null : fact("Default", name(p, p.default || ""), why ? null : [" ", back]), cond.length ? fact("Only when", cond.join(", and ")) : null,
+            fact("Applies", p.restart ? "after a restart" : "as soon as it is saved"), p.env ? fact("Variable", p.env + " wins over the file") : null, fact("In the file", where))));
       rows.push(() => {
-        const w = wrong(p.key);
+        const w = wrong(p.key), v = get(p.key);
         el.hidden = !active(p, get, params);
         el.classList.toggle("changed", p.key in edits);
         el.classList.toggle("bad", !!w);
         err.textContent = w;
-        back.style.visibility = get(p.key) === p.default ? "hidden" : "";
+        back.hidden = v === p.default;
+        choices.forEach(li => li.classList.toggle("on", (p.list ? split(v) : [v]).includes(li.dataset.v)));
+        if (sw) { if (highEl) highEl.classList.toggle("on", v === "on"); if (lowEl) lowEl.classList.toggle("on", v !== "on"); }
+        where.textContent = `[${p.key.slice(0, split1)}] ${p.key.slice(split1 + 1)} = ${secret ? "********" : v}`;
       });
       return el;
+    }
+
+    // Folders and files on the server, one level at a time.
+    function pickPath(p, value, done) {
+      const list = h("ul", { class: "ix-files" }), at = h("div", { class: "ix-crumbs" }), dlg = h("dialog", { class: "ix-dialog", "aria-label": "Choose " + p.label });
+      let here = "", home = "";
+      const short = s => s === home ? "." : home !== "/" && s.startsWith(home + "/") ? s.slice(home.length + 1) : s, under = n => (here === "/" ? "" : here) + "/" + n;
+      const pick = v => { dlg.close(); done(short(v)); };
+      async function open(path) {
+        let j;
+        try { j = await call("GET", `/browse?key=${encodeURIComponent(p.key)}&path=${encodeURIComponent(path)}`); } catch (e) { list.replaceChildren(h("li", {}, e.message)); return; }
+        here = j.path; home = j.home;
+        const parts = here.split("/").filter(Boolean);
+        at.replaceChildren(...["", ...parts].map((s, i) => h("button", { type: "button", onclick: () => open("/" + parts.slice(0, i).join("/")) }, s || "/")));
+        list.replaceChildren(...j.folders.map(n => h("li", {}, h("button", { type: "button", onclick: () => open(under(n)) }, line(ICONS.folder), n))),
+          ...(p.path === "folder" ? [] : j.files.map(n => h("li", {}, h("button", { type: "button", onclick: () => pick(under(n)) }, line(ICONS.file), n)))), j.folders.length + j.files.length ? "" : h("li", {}, "Empty"));
+      }
+      dlg.append(h("h2", {}, "Choose: " + p.label), at, list, h("div", { class: "ix-end" }, h("button", { type: "button", onclick: () => dlg.close() }, "Cancel"), p.path === "file" ? null : h("button", { type: "button", class: "ix-go", onclick: () => pick(here) }, "Use this folder")));
+      dlg.addEventListener("close", () => dlg.remove());
+      root.append(dlg); dlg.showModal(); open(value);
     }
     const matches = p => !find || [p.key, p.label, p.help, ...(p.options || []).map(o => o.label)].join(" ").toLowerCase().includes(find);
     const sectionOf = k => k.slice(0, Math.max(0, k.lastIndexOf(".")));
@@ -273,9 +467,10 @@
       const groups = new Map();
       for (const p of mine.filter(p => !p.advanced || find)) groups.set(p.group || "", [...(groups.get(p.group || "") || []), p]);
       const more = mine.filter(p => p.advanced && !find);
+      const box = (el, ps) => { rows.push(() => { el.hidden = !ps.some(p => active(p, get, params)); }); return el; };   // no empty frames
       return h("section", { class: "ix-panel" }, h("h2", {}, s.title), s.about ? h("p", { class: "ix-about" }, s.about) : null,
-        [...groups].map(([g, ps]) => [g ? h("h3", {}, g) : null, ps.map(row)]),
-        more.length ? h("details", { open: more.some(p => p.key in edits) }, h("summary", {}, `Advanced (${more.length})`), more.map(row)) : null);
+        [...groups].map(([g, ps]) => box(h("div", { class: "ix-group" }, g ? h("h3", {}, g) : null, ps.map(card)), ps)),
+        more.length ? box(h("details", { class: "ix-group", open: opened.has(s.id) || more.some(p => p.key in edits), ontoggle: e => opened[e.target.open ? "add" : "delete"](s.id) }, h("summary", {}, `Advanced (${more.length})`), more.map(card)), more) : null);
     }
 
     function refresh() {
@@ -384,5 +579,5 @@
     return { reload: load, dirty: () => Object.keys(edits).length > 0, destroy: () => { dead = true; clearTimeout(timer); removeEventListener("beforeunload", leave); root.replaceChildren(); } };
   }
 
-  window.InixEditor = { mount, control, fault, active, split, join, h };
+  window.InixEditor = { mount, control, graphic, fault, active, split, join, h };
 })();

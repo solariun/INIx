@@ -227,8 +227,8 @@ Param& Param::regex(const std::string& pattern, const std::string& says) {
     } catch (const std::regex_error&) { match_ = std::function<bool(const std::string&)>(); }
     return *this;
 }
-Param& Param::option(const std::string& v, const std::string& l, const std::string& h) {
-    const Option o = {v, l.empty() ? v : l, h};
+Param& Param::option(const std::string& v, const std::string& l, const std::string& h, const std::string& icon) {
+    const Option o = {v, l.empty() ? v : l, h, icon};
     options_.push_back(o);
     return *this;
 }
@@ -378,6 +378,8 @@ Json Param::json() const {
     if (!placeholder_.empty()) j.set("placeholder", placeholder_);
     if (!group_.empty()) j.set("group", group_);
     if (!widget_.empty()) j.set("widget", widget_);
+    if (!lower_.empty()) j.set("lower", lower_);
+    if (!higher_.empty()) j.set("higher", higher_);
     if (ranged_) j.set("min", min_).set("max", max_);
     if (step_ > 0) j.set("step", step_);
     if (strictStep_) j.set("strict_step", true);
@@ -390,6 +392,7 @@ Json Param::json() const {
             Json o = Json::object();
             o.set("value", options_[i].value).set("label", options_[i].label);
             if (!options_[i].help.empty()) o.set("help", options_[i].help);
+            if (!options_[i].icon.empty()) o.set("icon", options_[i].icon);
             a.push(o);
         }
         j.set("options", a);
@@ -516,6 +519,8 @@ std::vector<std::string> Schema::selfCheck() const {
         if (!p.pattern_.empty() && !p.match_) m.push_back(p.key_ + ": the pattern is not a valid regular expression");
         else if (!(p.def_.empty() && p.required_) && !p.check(p.def_, out, err)) m.push_back(p.key_ + ": its default is refused: " + err);
         if (p.type_ == Choice && p.options_.empty()) m.push_back(p.key_ + ": a choice needs options");
+        for (size_t k = 0; k < p.options_.size(); ++k)
+            if (p.options_[k].icon.find_first_not_of("MmLlHhVvCcSsQqTtAaZzEe0123456789+-., ") != std::string::npos) m.push_back(p.key_ + ": the icon of " + p.options_[k].value + " is not an SVG path");
         if (p.ranged_ && p.min_ > p.max_) m.push_back(p.key_ + ": its range is upside down");
         std::vector<Condition> c = p.when_;
         c.insert(c.end(), p.requiredWhen_.begin(), p.requiredWhen_.end());
@@ -550,7 +555,7 @@ bool Schema::fromJson(const std::string& text, Schema& out, std::string& error) 
         const Json& o = sec.at(i);
         s.section(o.get("id").asString(), o.get("title").asString(o.get("id").asString()), o.get("about").asString(), o.get("group").asString());
     }
-    static const char* const known[] = {"key", "type", "list", "default", "label", "help", "unit", "placeholder", "group", "widget", "min", "max",
+    static const char* const known[] = {"key", "type", "list", "default", "label", "help", "unit", "placeholder", "group", "widget", "lower", "higher", "min", "max",
         "step", "strict_step", "min_length", "max_length", "regex", "regex_says", "options", "suggest", "forbid", "min_items", "max_items", "unique",
         "required", "required_when", "when", "at_most", "at_least", "path", "restart", "advanced", "read_only", "env", "formerly", "tags"};
     const Json& ps = j.get("params");
@@ -569,7 +574,7 @@ bool Schema::fromJson(const std::string& text, Schema& out, std::string& error) 
         Param& p = s.add(key, (Type)t, o.get("default").asText(), o.get("list").asBool());
         if (o.has("label")) p.label(o.get("label").asString());
         p.help(o.get("help").asString()).unit(o.get("unit").asString()).placeholder(o.get("placeholder").asString());
-        p.group(o.get("group").asString()).widget(o.get("widget").asString());
+        p.group(o.get("group").asString()).widget(o.get("widget").asString()).effect(o.get("lower").asString(), o.get("higher").asString());
         if (o.has("min") || o.has("max")) p.range(o.get("min").asNumber(-1.7e308), o.get("max").asNumber(1.7e308));
         if (o.has("step")) p.step(o.get("step").asNumber());
         p.strictStep_ = o.get("strict_step").asBool();
@@ -577,7 +582,7 @@ bool Schema::fromJson(const std::string& text, Schema& out, std::string& error) 
         if (o.has("regex")) p.regex(o.get("regex").asString(), o.get("regex_says").asString());
         for (size_t k = 0; k < o.get("options").size(); ++k) {
             const Json& x = o.get("options").at(k);
-            if (x.isObject()) p.option(x.get("value").asText(), x.get("label").asString(), x.get("help").asString());
+            if (x.isObject()) p.option(x.get("value").asText(), x.get("label").asString(), x.get("help").asString(), x.get("icon").asString());
             else p.option(x.asText());
         }
         for (size_t k = 0; k < o.get("suggest").size(); ++k) p.suggest(o.get("suggest").at(k).asText());

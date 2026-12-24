@@ -7,6 +7,7 @@ change.
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | **Graphical panels** ("a full graphical interface to show each parameter on section internal panels, a graphical element for each item", "also with a panel that explains each one"): D12, D13. New rules `lower`/`higher`, option `icon`, widget `dial`; folder picker (`browse`, off by default). 119 checks. |
 | 2026-12-24 | **First version.** Asked for as "a real INI graphical editor with graphical sections, panels and parameters and all that is needed for each parameter" and "an INI API we can reuse, powerful, that can also say what is needed, including regex for controlling the values when applied, arrays of strict values and anything that makes it fully production ready", in its own repository and used by MeshKiln as a submodule. Document, Schema, Config, HttpServer, Editor; the `inix` program; the web editor; 116 checks. |
 
 ## 0. Decisions
@@ -24,6 +25,8 @@ change.
 | D9 | **A misspelt rule is an error** in JSON schemas, never a missing rule. |
 | D10 | **Patterns match the whole value**, with a 1024 character limit, because `std::regex` can exhaust the stack or take exponential time. |
 | D11 | **A small HTTP server is included** so the editor needs nothing else. It refuses unknown host names (DNS rebinding), changes sent from other sites, chunked bodies and oversized bodies. It has no TLS and no accounts: `Editor::lock` lets the program decide who may change what. |
+| D12 | **Every parameter is a panel of two halves**: a graphical element chosen from its type and limits, and an explanation built from the same schema. No page code per parameter. |
+| D13 | **Folder browsing is opt-in** and only for path parameters the visitor may change, because it reveals names on the server. |
 
 ## 1. Parts
 
@@ -34,10 +37,10 @@ change.
 | `include/inix/Config.h` | live values, atomic changes, listeners, environment, history |
 | `include/inix/Http.h`, `Json.h` | the server and JSON |
 | `include/inix/Editor.h` | the editor's requests |
-| `web/inix-editor.js`, `.css` | the page side; `InixEditor.mount` and `.control` |
+| `web/inix-editor.js`, `.css` | the page side; `InixEditor.mount`, `.control` (small) and `.graphic` (large) |
 | `tools/inix.cpp`, `tools/embed.cpp` | the program; files to C++ arrays |
 
-To add a type: `Type` and `kTypes`, a case in `Param::checkOne`, `faultOne` and `control` in the
+To add a type: `Type` and `kTypes`, a case in `Param::checkOne`, `faultOne`, `control` and `graphic` in the
 page, a line in `docs/SCHEMA.md`, a check in `tests/test_schema.cpp`. To add a rule: a setter and
 field in `Param`, `checkOne` or `checkTogether`, `json()`, `fromJson()` (and its `known` list).
 
@@ -54,8 +57,8 @@ quote, or line breaks (`\n`). A repeated key: lists add up, others take the last
 | E1 | Untouched lines stay byte for byte; odd values survive a round trip | `test_document`, 24 checks |
 | E2 | Types, patterns (including a runaway one), lists, conditions, JSON round trip, schema mistakes | `test_schema`, 36 checks |
 | E3 | Atomic changes, secrets, history, hand edits, environment, symbolic links, four writers at once | `test_config`, 29 checks |
-| E4 | API, locks, conflicts, host and origin guards, uploads | `test_editor`, 27 checks |
-| E5 | The editor in a browser: panels, live cross-checks, review, save, file view | by hand with `examples/weather.schema.json`, 2026-12-24, macOS |
+| E4 | API, locks, conflicts, host and origin guards, uploads, folder browsing | `test_editor`, 30 checks |
+| E5 | The editor in a browser: panels, live cross-checks, review, save, file view | by hand with `examples/weather.schema.json` and MeshKiln, 2026-12-24, macOS: dial and slider by mouse, folder picker, review and save, light and dark, 375 px wide |
 
 ## 4. Open
 

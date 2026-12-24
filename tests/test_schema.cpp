@@ -49,6 +49,7 @@ int main() {
     t.integer("a.hi", 9).label("High");
     t.text("a.need", "").label("Need").requiredWhen("a.hi>20");
     t.rule({"a.lo", "a.hi"}, [](const Values& q) { return q.at("a.lo") == "7" && q.at("a.hi") == "7" ? std::string("Not both 7.") : std::string(); });
+    t.choice("a.how", "x").option("x", "X", "One way.", "M4 4h16v16z").effect("less", "more");
     CHECK(t.selfCheck().empty());
     Values q = t.defaults();
     CHECK(t.checkTogether(q).empty());
@@ -67,13 +68,14 @@ int main() {
     bad.choice("x.c", "");
     bad.text("x.d", "").when("x.nope=1");
     bad.text("x.a", "");
-    CHECK(bad.selfCheck().size() >= 5);
+    bad.choice("x.e", "1").option("1", "", "", "\"><script>");
+    CHECK(bad.selfCheck().size() >= 6);
 
     // What a schema says in JSON is the same schema again.
     Schema again;
     std::string err;
     CHECK(Schema::fromJson(t.json().dump(), again, err));
-    CHECK(again.json().dump() == t.json().dump());
+    CHECK(again.json().dump() == t.json().dump() && t.json().dump().find("\"higher\"") != std::string::npos && t.json().dump().find("\"icon\"") != std::string::npos);
     CHECK(!Schema::fromJson("{\"params\":[{\"key\":\"a.b\",\"requird\":true}]}", again, err) && err.find("requird") != std::string::npos);
     CHECK(!Schema::fromJson("{\"params\":[{\"key\":\"a.b\",\"type\":\"integr\"}]}", again, err));
     CHECK(!Schema::fromJson("[", again, err));

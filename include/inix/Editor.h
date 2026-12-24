@@ -19,9 +19,12 @@ namespace inix {
 
 class Editor {
 public:
-    Editor(Config& c, const std::string& prefix) : config_(c), prefix_(prefix) {}
+    Editor(Config& c, const std::string& prefix) : config_(c), prefix_(prefix), browse_(false) {}
     // Why this visitor may not change this parameter, or "".
     void lock(const std::function<std::string(const Param&, const Request&)>& f) { lock_ = f; }
+    // Lets the page list folders to pick a path from. Off by default, because it shows what is on
+    // the disk; even when on, only for a path parameter this visitor may change.
+    void browse(bool on) { browse_ = on; }
     bool owns(const Request& r) const;
     Response answer(const Request& r);
 
@@ -34,6 +37,8 @@ private:
     std::string locked(const Param& p, const Request& r) const;
     Config& config_;
     std::string prefix_;
+    Response folder(const Request& r) const;
+    bool browse_;
     std::function<std::string(const Param&, const Request&)> lock_;
 };
 

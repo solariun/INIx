@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "inix/Editor.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <dirent.h>
+#include <sys/stat.h>
+
 #include "Assets.h"
 #include "Text.h"
 
@@ -43,7 +48,40 @@ Json Editor::state(const Request& r) const {
         else v.set(p.key(), value);
         if (!why.empty()) l.set(p.key(), why);
     }
-    return j.set("values", v).set("secrets", s).set("locked", l).set("problems", problemsJson(config_.problems())).set("file", config_.path());
+    return j.set("values", v).set("secrets", s).set("locked", l).set("problems", problemsJson(config_.problems())).set("file", config_.path()).set("browse", browse_);
+}
+
+// GET /browse?key=K&path=DIR: what is in DIR, or in the nearest folder above it that exists.
+Response Editor::folder(const Request& r) const {
+    const Param* p = config_.schema().find(r.param("key"));
+    if (!browse_ || !p || p->type() != Path || !locked(*p, r).empty()) return Response::error(403, "Folders cannot be listed from here.");
+    char* here = ::realpath(".", NULL);
+    const std::string home = here ? here : "/";
+    std::free(here);
+    std::string at = r.param("path");
+    DIR* d = NULL;
+    if (at.empty()) at = ".";
+    for (;;) {
+        char* full = ::realpath(at.c_str(), NULL);
+        if (full) { at = full; std::free(full); d = ::opendir(at.c_str()); if (d) break; }
+        const size_t s = at.find_last_of('/');
+        if (at == "/" || at == ".") return Response::error(404, "That folder cannot be read.");
+        at = s == std::string::npos ? "." : s == 0 ? "/" : at.substr(0, s);
+    }
+    std::vector<std::string> dirs, files;
+    while (const dirent* e = ::readdir(d)) {
+        struct stat st;
+        const std::string n = e->d_name;
+        if (n[0] == '.' || ::stat((at + "/" + n).c_str(), &st) != 0) continue;
+        if (dirs.size() + files.size() < 5000) (S_ISDIR(st.st_mode) ? dirs : files).push_back(n);
+    }
+    ::closedir(d);
+    std::sort(dirs.begin(), dirs.end());
+    std::sort(files.begin(), files.end());
+    Json j = Json::object(), a = Json::array(), b = Json::array();
+    for (size_t i = 0; i < dirs.size(); ++i) a.push(dirs[i]);
+    for (size_t i = 0; i < files.size(); ++i) b.push(files[i]);
+    return Response::json(j.set("path", at).set("home", home).set("folders", a).set("files", b));
 }
 
 Response Editor::answer(const Request& r) {
@@ -79,6 +117,7 @@ Response Editor::answer(const Request& r) {
         else if (!config_.change(v, p)) return refused(p);
         return Response::json(state(r));
     }
+    if (at == "/browse" && r.method == "GET") return folder(r);
     if (at == "/text" && r.method == "GET") {
         Json j = Json::object();
         return Response::json(j.set("text", config_.text(true)).set("problems", problemsJson(config_.problems())));
