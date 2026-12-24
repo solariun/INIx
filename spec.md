@@ -7,6 +7,7 @@ change.
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | Tests build on Linux (a missing `#include <stdexcept>`). |
 | 2026-12-24 | **Graphical panels** ("a full graphical interface to show each parameter on section internal panels, a graphical element for each item", "also with a panel that explains each one"): D12, D13. New rules `lower`/`higher`, option `icon`, widget `dial`; folder picker (`browse`, off by default). 119 checks. |
 | 2026-12-24 | **First version.** Asked for as "a real INI graphical editor with graphical sections, panels and parameters and all that is needed for each parameter" and "an INI API we can reuse, powerful, that can also say what is needed, including regex for controlling the values when applied, arrays of strict values and anything that makes it fully production ready", in its own repository and used by MeshKiln as a submodule. Document, Schema, Config, HttpServer, Editor; the `inix` program; the web editor; 116 checks. |
 

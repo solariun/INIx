@@ -90,6 +90,6 @@ int main() {
         CHECK(c.load(p) && c.change({{"net.name", "via"}}, p = std::vector<Problem>()) && lstat(link.c_str(), &st) == 0 && S_ISLNK(st.st_mode));
         CHECK(!Config(s, "/no/such/dir/x.ini").load(p));
     }
-    std::system(("rm -rf " + std::string(dir)).c_str());
+    if (std::system(("rm -rf " + std::string(dir)).c_str())) return 1;
     return finish("config");
 }

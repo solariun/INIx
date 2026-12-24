@@ -2,6 +2,7 @@
 #include <arpa/inet.h>
 #include <cstdlib>
 #include <netinet/in.h>
+#include <stdexcept>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
@@ -99,6 +100,6 @@ int main() {
     CHECK(code(send("POST", "/parts", "--B\r\n\r\n", "Content-Type: multipart/form-data; boundary=B\r\n")) == 400);
     h.stop();
     t.join();
-    std::system(("rm -rf " + std::string(dir)).c_str());
+    if (std::system(("rm -rf " + std::string(dir)).c_str())) return 1;
     return finish("editor");
 }
