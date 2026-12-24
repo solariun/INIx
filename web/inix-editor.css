@@ -1,0 +1,84 @@
+/* INIx editor. Set any --ix-* variable on an ancestor to match your page. SPDX-License-Identifier: MIT */
+.ix, .ix-dialog, .ix-kit {
+  --bg: var(--ix-bg, #17181c); --panel: var(--ix-panel, #1f2126); --field: var(--ix-field, #2a2d34); --line: var(--ix-line, #383c45);
+  --text: var(--ix-text, #eceef2); --dim: var(--ix-dim, #a2a8b4); --accent: var(--ix-accent, #ff8a4c); --on-accent: var(--ix-on-accent, #1c0f07);
+  --bad: var(--ix-bad, #ff7b7b); --warn: var(--ix-warn, #f0c05a); --round: var(--ix-round, 8px);
+  color: var(--text); font-size: 14px; line-height: 1.45;
+}
+.ix { display: grid; grid-template-columns: 210px minmax(0, 1fr); height: 100%; min-height: 0; background: var(--bg); }
+.ix *, .ix-dialog *, .ix-kit * { box-sizing: border-box; }
+.ix [hidden] { display: none !important; }
+.ix-side { border-right: 1px solid var(--line); padding: 16px 12px; overflow: auto; }
+.ix-nav { display: grid; gap: 2px; margin-top: 14px; }
+.ix-nav h4 { margin: 14px 10px 4px; font-size: 12px; font-weight: 600; color: var(--dim); }
+.ix .ix-nav button { border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: var(--round); color: var(--dim); display: flex; justify-content: space-between; align-items: center; }
+.ix .ix-nav button:hover { background: var(--panel); color: var(--text); }
+.ix .ix-nav button[aria-current] { background: var(--field); color: var(--text); font-weight: 600; }
+.ix-nav button.changed::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.ix-nav button.bad::after { background: var(--bad); }
+.ix-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ix-tabs { display: flex; gap: 20px; padding: 0 28px; border-bottom: 1px solid var(--line); flex: none; }
+.ix .ix-tabs button { border: 0; background: none; color: var(--dim); padding: 13px 0 11px; border-bottom: 2px solid transparent; border-radius: 0; }
+.ix .ix-tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); }
+.ix-live { display: none; margin: 14px 28px 0; padding: 9px 12px; border-radius: var(--round); background: var(--field); }
+.ix-live.on { display: block; } .ix-live.bad { color: var(--bad); }
+.ix-body { flex: 1; overflow: auto; padding: 22px 28px 40px; min-height: 0; }
+.ix-panel { max-width: 860px; margin-bottom: 34px; }
+.ix h2, .ix-dialog h2 { margin: 0 0 4px; font-size: 19px; font-weight: 650; text-wrap: balance; }
+.ix h3 { margin: 22px 0 2px; font-size: 14px; }
+.ix-about { margin: 0 0 12px; color: var(--dim); max-width: 68ch; }
+.ix-param { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 330px) 58px; gap: 6px 22px; padding: 14px 0; border-top: 1px solid var(--line); align-items: start; position: relative; }
+.ix-param.changed::before { content: ""; position: absolute; left: -14px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--accent); }
+.ix-param.bad::before { background: var(--bad); }
+.ix-text label { font-weight: 600; } .ix-text p { margin: 3px 0 0; color: var(--dim); font-size: 13px; max-width: 58ch; }
+.ix-req { color: var(--accent); } .ix-tag { margin-left: 8px; font-size: 12px; color: var(--warn); }
+.ix p.ix-lock, .ix-dialog p.ix-lock { color: var(--warn); }
+.ix-err { margin: 5px 0 0; color: var(--bad); font-size: 13px; } .ix-err:empty { display: none; }
+.ix :where(button), .ix-dialog :where(button) { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: var(--round); padding: 7px 13px; cursor: pointer; }
+.ix :where(button:hover), .ix-dialog :where(button:hover) { border-color: var(--dim); }
+.ix button.ix-go, .ix-dialog button.ix-go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.ix button:disabled { opacity: .5; cursor: default; }
+.ix button.ix-reset { border: 0; background: none; padding: 5px 0; color: var(--dim); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.ix summary { cursor: pointer; padding: 14px 0; border-top: 1px solid var(--line); color: var(--dim); }
+.ix-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--panel); } .ix-bar span { margin-right: auto; }
+.ix-file { width: 100%; height: min(58vh, 640px); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; resize: vertical; white-space: pre; tab-size: 4; }
+.ix-problems { margin: 10px 0; padding: 0; list-style: none; } .ix-problems li { padding: 3px 0; color: var(--dim); }
+.ix-problems li.error { color: var(--bad); } .ix-problems li.warning { color: var(--warn); }
+.ix-problems button { padding: 1px 8px; font-size: 13px; }
+.ix-history { list-style: none; margin: 0; padding: 0; max-width: 560px; } .ix-history li { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.ix-end { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.ix-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; width: min(660px, 92vw); }
+.ix-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.ix-scroll { max-height: 50vh; overflow: auto; margin: 12px 0; } .ix-dialog table { width: 100%; border-collapse: collapse; }
+.ix-dialog th { text-align: left; font-weight: 500; } .ix-dialog th small { display: block; color: var(--dim); font-weight: 400; }
+.ix-dialog td, .ix-dialog th { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+
+/* controls: used by the editor and by InixEditor.control inside an .ix-kit */
+.ix input, .ix select, .ix textarea, .ix-kit input, .ix-kit select, .ix-kit textarea { font: inherit; color: var(--text); accent-color: var(--accent); min-width: 0; }
+.ix :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea), .ix-kit :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), select, textarea) {
+  width: 100%; background: var(--field); border: 1px solid var(--line); border-radius: var(--round); padding: 7px 10px; }
+.ix ::placeholder, .ix-kit ::placeholder { color: var(--dim); opacity: 1; }
+.ix :focus-visible, .ix-dialog :focus-visible, .ix-kit :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ix :disabled, .ix-kit :disabled { opacity: .6; }
+.ix-param.bad input:not([type=range]) { border-color: var(--bad) !important; }
+.ix-row { display: flex; align-items: center; gap: 12px; } .ix-row input[type=range] { flex: 1; }
+.ix-unit { position: relative; display: block; flex: 0 0 104px; margin-left: auto; } .ix-unit i { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 12px; color: var(--dim); pointer-events: none; }
+.ix-num { font-variant-numeric: tabular-nums; } .ix-row input[type=color] { width: 42px; height: 34px; padding: 2px; background: var(--field); border: 1px solid var(--line); border-radius: var(--round); }
+.ix-switch { appearance: none; -webkit-appearance: none; width: 40px; height: 23px; border-radius: 12px; background: var(--field); border: 1px solid var(--dim); position: relative; cursor: pointer; margin: 2px 0; display: block; flex: none; }
+.ix-switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--dim); transition: transform .15s; }
+.ix-switch:checked { background: var(--accent); border-color: var(--accent); } .ix-switch:checked::after { transform: translateX(17px); background: var(--on-accent); }
+.ix-seg { display: flex; background: var(--field); border: 1px solid var(--line); border-radius: var(--round); padding: 2px; }
+.ix-seg label { flex: 1 1 auto; font-weight: 400; cursor: pointer; position: relative; } .ix-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ix-seg span { display: block; text-align: center; padding: 5px 8px; border-radius: calc(var(--round) - 3px); color: var(--dim); white-space: nowrap; }
+.ix-seg input:checked + span { background: var(--text); color: var(--bg); font-weight: 600; } .ix-seg input:focus-visible + span { outline: 2px solid var(--accent); }
+.ix-checks { display: grid; gap: 5px; } .ix-checks label { font-weight: 400; display: flex; gap: 8px; align-items: center; }
+.ix-chips { display: flex; flex-wrap: wrap; gap: 6px; } .ix-chips > input { flex: 1 1 150px; }
+.ix-chip { background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 3px 4px 3px 11px; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; } .ix-chip.bad { border-color: var(--bad); }
+.ix .ix-chip button { border: 0; background: none; padding: 0 6px; }
+@media (max-width: 860px) {
+  .ix { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .ix-side { border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 16px; } .ix-nav { display: flex; overflow-x: auto; margin-top: 8px; } .ix-nav h4 { display: none; } .ix-nav button { white-space: nowrap; gap: 6px; }
+  .ix-body, .ix-bar, .ix-tabs { padding-left: 16px; padding-right: 16px; }
+  .ix-param { grid-template-columns: minmax(0, 1fr); } .ix button.ix-reset { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { .ix-switch::after { transition: none; } }

@@ -1,0 +1,85 @@
+# Every rule
+
+A schema is written in C++ (`include/inix/Schema.h`) or JSON (`examples/weather.schema.json`).
+Both say the same things; `Schema::json()` and `Schema::fromJson()` convert. A misspelt rule in
+JSON is an error, never ignored.
+
+A key is `section.name`. The section is everything before the last dot, as in `[net.tls]`.
+
+## Types
+
+| JSON | C++ | Accepts |
+|---|---|---|
+| `text` | `text()` | one line, or several with `widget: multiline` |
+| `secret` | `secret()` | text never sent to the page or shown in the file view |
+| `integer`, `real` | `integer()`, `real()` | decimal numbers; no hex, nan or inf |
+| `switch` | `toggle()` | on/off, true/false, yes/no, 1/0; stored as on/off |
+| `choice` | `choice()` | one of `options`; letter case is corrected |
+| `path` | `path()` | text; `path: file, folder, parent` demands it exists |
+| `color` | `Color` | `#rrggbb` or `#rrggbbaa` |
+| `host` | `Host` | host name, IPv4 or IPv6 |
+| `url`, `email` | `Url`, `Email` | |
+| `date`, `time` | `Date`, `Time` | `2026-12-31`, `18:30` or `18:30:05` |
+| `duration` | `Duration` | `90`, `90s`, `5m`, `1h30m`, `2d`; compared in seconds |
+| `size` | `Size` | `512`, `64KB`, `25MB`, `2GB`; compared in bytes, 1 KB = 1024 |
+
+Any type can be a list (`"list": true`, `list(key, type)`): comma separated, `"quoted, item"`
+when an entry holds a comma. Repeating the line in the file adds entries.
+
+## Rules for one value
+
+| JSON | C++ | Meaning |
+|---|---|---|
+| `min`, `max` | `range(lo, hi)` | seconds and bytes for durations and sizes |
+| `step`, `strict_step` | `step()`, `strictStep()` | arrow size; strict refuses values between |
+| `min_length`, `max_length` | `length(lo, hi)` | characters, not bytes; 4096 at most by default |
+| `regex`, `regex_says` | `regex(pattern, says)` | the whole value must match (ECMAScript); `says` completes "must be ..." |
+| `options` | `option(value, label, help)` | strict list of allowed values, for any type |
+| `forbid` | `forbid(value)` | values refused |
+| `suggest` | `suggest(value)` | offered while typing, not enforced |
+| `min_items`, `max_items`, `unique` | `items(lo, hi)`, `unique()` | lists only; an empty list is allowed unless `required` |
+| | `check(function)` | anything else, in C++ |
+
+## Rules between values
+
+| JSON | C++ | Meaning |
+|---|---|---|
+| `required` | `required()` | must not be empty while shown |
+| `when` | `when("a.b=on")` | shown and enforced only then; several must all hold |
+| `required_when` | `requiredWhen("a.b=on")` | |
+| `at_most`, `at_least` | `atMost(key)`, `atLeast(key)` | compared with another parameter |
+| | `Schema::rule(keys, function)` | anything else, in C++ |
+
+Conditions: `key=value`, `key!=value`, `key=one|two`, `key<9`, `key>9`.
+
+## Behaviour and looks
+
+| JSON | C++ | Meaning |
+|---|---|---|
+| `label`, `help`, `unit`, `placeholder` | same | shown in the editor and written as notes in a new file |
+| `group` | `group()` | a sub-heading in the panel |
+| `advanced` | `advanced()` | folded away |
+| `widget` | `widget()` | `slider`, `number`, `select`, `multiline` |
+| `restart` | `restart()` | says so in the editor; applying it is the program's part |
+| `read_only` | `readOnly()` | shown, not editable |
+| `env` | `env("NAME")` | this environment variable wins, is shown locked and is never written to the file |
+| `formerly` | `formerly("old.key")` | the old name is still read, and renamed at the next change |
+| `tags` | `tag()` | words for the program's own use |
+
+Run `inix schema FILE`, or `Schema::selfCheck()` at start-up, to catch a default that breaks its
+own rules, a condition on a key that does not exist, or a pattern that does not compile.
+
+## HTTP
+
+`P` is the prefix given to `Editor`.
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET P` | | schema, values, which secrets are set, locks, problems |
+| `PUT P` | `{"changes": {"key": {"from": "old", "to": "new"}}, "dry_run": false}` | the new state |
+| `GET P/text` | | the file, secrets as `********` |
+| `PUT P/text` | `{"text": "...", "from": "...", "dry_run": false}` | the new state |
+| `GET P/history`, `GET P/history/ID` | | earlier versions |
+
+Refusals carry `{"error": "sentence", "problems": [{"key", "line", "level", "message"}]}`: 422 a
+rule, 403 a lock, 409 somebody changed it since `from`.

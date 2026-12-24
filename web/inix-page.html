@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INIx</title>
+<link rel="stylesheet" href="/inix-editor.css">
+<style>
+  html { color-scheme: dark; } html, body { height: 100%; margin: 0; background: #17181c; }
+  body { font-family: system-ui, sans-serif; }
+  @media (prefers-color-scheme: light) {
+    html { color-scheme: light; } body { background: #f6f7f9;
+      --ix-bg: #f6f7f9; --ix-panel: #fff; --ix-field: #fff; --ix-line: #d3d7de; --ix-text: #1b1e24; --ix-dim: #5a6270;
+      --ix-accent: #b8480f; --ix-on-accent: #fff; --ix-bad: #b3261e; --ix-warn: #7a5600; }
+  }
+</style>
+<div id="editor"></div>
+<script src="/inix-editor.js"></script>
+<script>InixEditor.mount(document.getElementById("editor"), { base: "/api" });</script>
+</html>
